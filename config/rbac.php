@@ -14,6 +14,7 @@ return [
         'road_expenses' => ['read', 'create', 'update', 'delete', 'manage_categories'],
         'road_manual_income' => ['create'],
         'road_indirect_cost' => ['manage'],
+        'road_bills' => ['sync'],
 
 
     ],
@@ -31,6 +32,7 @@ return [
             'road_expenses'=> 'هزینه های رانندگان پیلسان',
             'road_manual_income' => 'ورود درآمد دستی حمل‌ونقل',
             'road_indirect_cost' => 'مدیریت هزینه‌های غیرمستقیم ناوگان',
+            'road_bills' => 'بارنامه‌های بیتا',
         ),
 
         'actions' => array (
@@ -55,6 +57,7 @@ return [
             'submit' => 'ارسال برای تایید',
             'approve' => 'تایید',
             'release' => 'آزادسازی',
+            'sync' => 'همگام‌سازی',
             'upload' => 'آپلود',
             'export' => 'خروجی',
         ),

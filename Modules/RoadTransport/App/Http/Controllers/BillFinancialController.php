@@ -10,6 +10,7 @@ use Modules\RoadTransport\App\Models\RoadManualIncome;
 use Modules\RoadTransport\App\Models\RoadManualExpense;
 use Modules\RoadTransport\App\Services\BillFinancialService;
 use Modules\RoadTransport\App\Services\RoadEquipmentCostService;
+use Modules\RoadTransport\App\Services\RoadFuelService;
 use Morilog\Jalali\Jalalian;
 
 class BillFinancialController extends Controller
@@ -49,7 +50,34 @@ class BillFinancialController extends Controller
         return RoadVehicle::query()->orderBy('vehicle_code')->get(['vehicle_code', 'plate']);
     }
 
-    public function monthly(Request $request, BillFinancialService $financials, RoadEquipmentCostService $equipmentCosts)
+    public function fuelRates(RoadFuelService $fuel)
+    {
+        return response()->json(['data' => $fuel->rates()]);
+    }
+
+    public function storeFuelRate(Request $request, RoadFuelService $fuel)
+    {
+        $data = $request->validate([
+            'from_date' => ['required', 'regex:/^\d{4}\/\d{2}\/\d{2}$/'],
+            'to_date' => ['required', 'regex:/^\d{4}\/\d{2}\/\d{2}$/'],
+            'rate_per_liter_rials' => ['required', 'integer', 'min:1', 'max:999999999'],
+        ]);
+        return response()->json(['data' => $fuel->addRate($data['from_date'], $data['to_date'], (int) $data['rate_per_liter_rials'], (int) $request->user()->id)], 201);
+    }
+
+    public function importFuelUsage(Request $request, RoadFuelService $fuel)
+    {
+        $data = $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:20480']]);
+        return response()->json(['data' => $fuel->importUsage($data['file'], (int) $request->user()->id)]);
+    }
+
+    public function previewFuelUsage(Request $request, RoadFuelService $fuel)
+    {
+        $data = $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:20480']]);
+        return response()->json(['data' => $fuel->previewUsage($data['file'])]);
+    }
+
+    public function monthly(Request $request, BillFinancialService $financials, RoadEquipmentCostService $equipmentCosts, RoadFuelService $fuel)
     {
         $now = Jalalian::now(new \DateTimeZone('Asia/Tehran'));
         $data = $request->validate([
@@ -62,9 +90,9 @@ class BillFinancialController extends Controller
 
         $financials->backfillRegisteredBills();
         if (!isset($data['vehicle_code'])) {
-            return response()->json(['data' => $financials->fleetReport($year, $month, $equipmentCosts)]);
+            return response()->json(['data' => $financials->fleetReport($year, $month, $equipmentCosts, $fuel)]);
         }
 
-        return response()->json(['data' => $financials->report((int) $data['vehicle_code'], $year, $month, $equipmentCosts)]);
+        return response()->json(['data' => $financials->report((int) $data['vehicle_code'], $year, $month, $equipmentCosts, $fuel)]);
     }
 }

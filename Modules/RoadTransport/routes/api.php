@@ -25,6 +25,10 @@ Route::middleware(['auth:sanctum', 'user.can_login'])->prefix('v1/road-transport
     Route::get('expense-categories', [TripExpenseController::class, 'categories'])->middleware('permission:road_expenses.read');
     Route::get('trips', [TripExpenseController::class, 'trips'])->middleware('permission:road_expenses.read');
     Route::get('bill-financials/vehicles', [BillFinancialController::class, 'vehicles'])->middleware('permission:road_expenses.read');
+    Route::get('bill-financials/fuel-rates', [BillFinancialController::class, 'fuelRates'])->middleware('permission:road_expenses.read');
+    Route::post('bill-financials/fuel-rates', [BillFinancialController::class, 'storeFuelRate'])->middleware('permission:road_manual_income.create');
+    Route::post('bill-financials/fuel-usage/preview', [BillFinancialController::class, 'previewFuelUsage'])->middleware('permission:road_manual_income.create');
+    Route::post('bill-financials/fuel-usage/import', [BillFinancialController::class, 'importFuelUsage'])->middleware('permission:road_manual_income.create');
     Route::get('bill-financials/bita-sync/latest', [RoadBitaSyncController::class, 'latest'])->middleware('permission:road_expenses.read');
     Route::post('bill-financials/bita-sync', [RoadBitaSyncController::class, 'sync'])->middleware('permission:road_bills.sync');
     Route::get('bill-financials/monthly', [BillFinancialController::class, 'monthly'])->middleware('permission:road_expenses.read');

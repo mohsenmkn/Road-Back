@@ -13,10 +13,17 @@ class RoadBitaSyncController extends Controller
 {
     public function latest()
     {
-        return response()->json(['data' => RoadBitaSyncRun::query()
+        $run = RoadBitaSyncRun::query()
             ->orderByRaw('COALESCE(finished_at, started_at) DESC')
             ->orderByDesc('id')
-            ->first()]);
+            ->first();
+
+        if ($run) {
+            $run->setAttribute('daily_schedule_at', config('services.bita_bill.daily_sync_at', '02:00'));
+            $run->setAttribute('daily_schedule_timezone', 'Asia/Tehran');
+        }
+
+        return response()->json(['data' => $run]);
     }
 
     public function sync(Request $request)

@@ -36,7 +36,7 @@ class BillFinancialService
         );
     }
 
-    public function report(int $vehicleCode, int $year, int $month, RoadEquipmentCostService $equipmentCosts): array
+    public function report(int $vehicleCode, int $year, int $month, RoadEquipmentCostService $equipmentCosts, RoadFuelService $fuel): array
     {
         $from = (new Jalalian($year, $month, 1, 0, 0, 0, new \DateTimeZone('Asia/Tehran')))->toCarbon();
         $nextMonth = $month === 12
@@ -94,14 +94,16 @@ class BillFinancialService
         $equipment = $equipmentCosts->syncMonthlyCosts($vehicleCode, $from->toDateString(), $to->copy()->subDay()->toDateString());
         $equipmentAvailable = $equipment['status'] === 'available';
         $equipmentCostRials = $equipmentAvailable ? (int) round($equipment['total_expense']) : null;
+        $fuelReport = $fuel->monthly($vehicleCode, $from->toDateString(), $to->toDateString());
+        $fuelCostRials = (int) $fuelReport['total_rials'];
         $equipmentIncomeRials = $equipmentAvailable ? (int) round($equipment['total_income']) : null;
         $otherIndirectExpenseRials = 0;
         $totalRevenueRials = (int) $rows->sum('revenue_rials') + (int) $manualIncomes->sum('revenue_rials') + ($equipmentIncomeRials ?? 0);
         $salaryCostRials = $salaryRials ?? 0;
         $salaryCostAvailable = $salaryRials !== null;
-        $expensesComplete = $salaryCostAvailable && $equipmentCostRials !== null;
+        $expensesComplete = $salaryCostAvailable && $equipmentCostRials !== null && $fuelReport['unpriced_days'] === 0;
         $manualExpenseRials = (int) $manualExpenses->sum('amount_rials');
-        $totalExpenseRials = $salaryCostRials + ($equipmentCostRials ?? 0) + $otherIndirectExpenseRials + $manualExpenseRials;
+        $totalExpenseRials = $salaryCostRials + ($equipmentCostRials ?? 0) + $fuelCostRials + $otherIndirectExpenseRials + $manualExpenseRials;
         $billLocations = RoadBill::query()->whereIn('id', $rows->pluck('road_bill_id'))
             ->get(['id', 'driver_name', 'origin', 'destination'])->keyBy('id');
 
@@ -116,6 +118,7 @@ class BillFinancialService
                 'salary_rials' => $salaryCostRials,
                 'equipment_income_rials' => $equipmentIncomeRials,
                 'equipment_costs_rials' => $equipmentCostRials,
+                'fuel_cost_rials' => $fuelCostRials,
                 'indirect_costs_rials' => $costCoefficients->isNotEmpty() ? ($salaryRials ?? 0) : 0,
                 'cost_coefficients' => $costCoefficients->map(fn (RoadIndirectCostCoefficient $coefficient) => ['title' => $coefficient->title, 'factor' => $coefficient->factor])->values(),
                 'expense_rials' => $totalExpenseRials,
@@ -144,6 +147,7 @@ class BillFinancialService
             'equipment_status' => $equipment['status'],
             'equipment' => $equipment['equipment'],
             'equipment_costs' => $equipment['details'],
+            'fuel' => $fuelReport,
             'indirect_expenses' => $salaryAvailable && $driver ? $coefficientCosts->map(fn (array $cost) => [
                 'title' => $cost['title'],
                 'allocation_method' => 'net_pay_coefficient',
@@ -190,7 +194,7 @@ class BillFinancialService
         ];
     }
 
-    public function fleetReport(int $year, int $month, RoadEquipmentCostService $equipmentCosts): array
+    public function fleetReport(int $year, int $month, RoadEquipmentCostService $equipmentCosts, RoadFuelService $fuel): array
     {
         $vehicles = \Modules\RoadTransport\App\Models\RoadVehicle::query()
             ->orderBy('vehicle_code')
@@ -199,7 +203,8 @@ class BillFinancialService
             (int) $vehicle->vehicle_code,
             $year,
             $month,
-            $equipmentCosts
+            $equipmentCosts,
+            $fuel
         ));
 
         $sum = fn (string $key): int => (int) $reports->sum(fn ($item) => (int) ($item['totals'][$key] ?? 0));
@@ -216,6 +221,7 @@ class BillFinancialService
                 'salary_rials' => $sum('salary_rials'),
                 'equipment_income_rials' => $sum('equipment_income_rials'),
                 'equipment_costs_rials' => $sum('equipment_costs_rials'),
+                'fuel_cost_rials' => $sum('fuel_cost_rials'),
                 'manual_expense_rials' => $sum('manual_expense_rials'),
                 'indirect_costs_rials' => $sum('indirect_costs_rials'),
                 'expense_rials' => $expenses,
@@ -233,6 +239,7 @@ class BillFinancialService
                 'salary_rials' => $item['totals']['salary_rials'],
                 'equipment_income_rials' => $item['totals']['equipment_income_rials'],
                 'equipment_costs_rials' => $item['totals']['equipment_costs_rials'],
+                'fuel_cost_rials' => $item['totals']['fuel_cost_rials'],
                 'manual_expense_rials' => $item['totals']['manual_expense_rials'],
                 'indirect_costs_rials' => $item['totals']['indirect_costs_rials'],
                 'expense_rials' => $item['totals']['expense_rials'],

@@ -254,10 +254,20 @@ class RoadEquipmentCostService
                 'type_title' => $type->Title,
                 'type_title_en' => $type->Title_En,
             ],
-            'total_amount' => (float) $details->sum('debit'),
-            'total_expense' => (float) $details->sum('debit'),
+            // Fuel is calculated from the local truck-liter upload and dated fuel rates.
+            // Keep Rahkaran rows available for inspection, but exclude fuel accounts from totals.
+            'total_amount' => (float) $details->reject(fn ($row) => $this->isFuelAccount($row->account_title, $row->account_code))->sum('debit'),
+            'total_expense' => (float) $details->reject(fn ($row) => $this->isFuelAccount($row->account_title, $row->account_code))->sum('debit'),
             'total_income' => (float) $details->sum('credit'),
-            'details' => $details->values(),
+            'details' => $details->map(function ($row) {
+                $row->excluded_from_total = $this->isFuelAccount($row->account_title, $row->account_code);
+                return $row;
+            })->values(),
         ];
+    }
+
+    private function isFuelAccount(?string $title, ?string $code): bool
+    {
+        return (bool) preg_match('/سوخت|گازو|بنزین|نفت\s*گاز|fuel|diesel|gasoline/i', ($title ?? '').' '.($code ?? ''));
     }
 }

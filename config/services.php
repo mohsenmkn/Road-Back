@@ -43,7 +43,8 @@ return [
         'base_url' => env('API_BETA_URL', 'https://hamlrapi.bita24.com'),
         'username' => env('API_BETA_USER'),
         'password' => env('API_BETA_PASSWORD'),
-        'client_id' => env('API_BETA_CLIENT_ID'),
+        'client_id' => env('API_BETA_CLIENT_ID') ?: env('BITA_CLIENT_ID'),
+        'daily_sync_at' => env('BITA_DAILY_SYNC_AT', '00:59'),
     ],
     'bita' => [
         'base_url' => env('BITA_BASE_URL'),

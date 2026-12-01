@@ -24,19 +24,22 @@ class BitaBillService
 
         try {
             $response = Http::acceptJson()->withToken($this->accessToken())
-                ->timeout(60)->post($this->url('/Back/Bill/BLSearch'), $body);
+                ->timeout(60)->post($this->url('/api/Bill/BLSearch'), $body);
         } catch (\Throwable $e) {
-            throw new RuntimeException('ارتباط با سرویس واکشی بارنامه‌ها برقرار نشد.', 0, $e);
+            $details = $e->getPrevious()?->getMessage() ?: $e->getMessage();
+            throw new RuntimeException('ارتباط با سرویس واکشی بارنامه‌ها برقرار نشد. جزئیات: '.$this->safeErrorText($details), 0, $e);
         }
 
         if (!$response->successful()) {
             $errorPayload = $response->json();
+            $apiMessage = $this->responseErrorMessage($response, $errorPayload);
             Log::warning('Bita bill range sync failed', [
                 'status' => $response->status(),
                 'content_type' => $response->header('Content-Type'),
                 'response_keys' => is_array($errorPayload) ? array_keys($errorPayload) : [],
+                'api_message' => $apiMessage,
             ]);
-            throw new RuntimeException('واکشی بارنامه‌ها از سرویس بی‌تا ناموفق بود.');
+            throw new RuntimeException("واکشی بارنامه‌ها از سرویس بیتا ناموفق بود (HTTP {$response->status()}). {$apiMessage}");
         }
 
         $payload = $response->json();
@@ -53,7 +56,7 @@ class BitaBillService
         if ($serial !== null && trim($serial) !== '') $body['serial'] = trim($serial);
         try {
             $response = Http::acceptJson()->withToken($this->accessToken())
-                ->timeout(20)->post($this->url('/Back/Bill/BLSearchNumber'), $body);
+                ->timeout(20)->post($this->url('/api/Bill/BLSearchNumber'), $body);
         } catch (\Throwable $e) {
             throw new RuntimeException('ارتباط با سرویس بارنامه برقرار نشد.', 0, $e);
         }
@@ -214,11 +217,21 @@ class BitaBillService
 
             $credentials = ['userName' => $username, 'password' => $password];
             if ($clientId = config('services.bita_bill.client_id')) $credentials['clientId'] = $clientId;
-            try { $response = Http::acceptJson()->timeout(15)->post($this->url('/Back/Bill/GetToken'), $credentials); }
-            catch (\Throwable $e) { throw new RuntimeException('ارتباط با سرویس احراز هویت بارنامه برقرار نشد.', 0, $e); }
+            try { $response = Http::acceptJson()->timeout(15)->post($this->url('/api/Bill/GetToken'), $credentials); }
+            catch (\Throwable $e) {
+                $details = $e->getPrevious()?->getMessage() ?: $e->getMessage();
+                throw new RuntimeException('ارتباط با سرویس احراز هویت بیتا برقرار نشد. جزئیات: '.$this->safeErrorText($details), 0, $e);
+            }
             $payload = $response->json();
             if (!$response->successful() || !is_array($payload) || empty($payload['access_token'])) {
-                throw new RuntimeException('احراز هویت با API بارنامه ناموفق بود.');
+                $apiMessage = $this->responseErrorMessage($response, $payload);
+                Log::warning('Bita bill authentication failed', [
+                    'status' => $response->status(),
+                    'content_type' => $response->header('Content-Type'),
+                    'api_message' => $apiMessage,
+                ]);
+                $tokenUrl = $this->url('/api/Bill/GetToken');
+                throw new RuntimeException("احراز هویت با API بیتا در {$tokenUrl} ناموفق بود (HTTP {$response->status()}). {$apiMessage}");
             }
 
             $expiresAt = isset($payload['acExpire']) ? Carbon::parse($payload['acExpire']) : now()->addMinutes(5);
@@ -230,5 +243,43 @@ class BitaBillService
     private function url(string $path): string
     {
         return rtrim((string) config('services.bita_bill.base_url'), '/').$path;
+    }
+
+    private function responseErrorMessage(\Illuminate\Http\Client\Response $response, mixed $payload): string
+    {
+        $messages = [];
+        $collect = function (mixed $value, ?string $key = null, bool $inErrorContext = false) use (&$collect, &$messages): void {
+            $inErrorContext = $inErrorContext || ($key !== null && (bool) preg_match('/message|error|detail|title|description/i', $key));
+            if (is_array($value)) {
+                foreach ($value as $childKey => $child) {
+                    $collect($child, (string) $childKey, $inErrorContext);
+                }
+                return;
+            }
+
+            if (is_string($value) && $inErrorContext) {
+                $text = $this->safeErrorText($value);
+                if ($text !== '') $messages[] = $text;
+            }
+        };
+
+        $collect($payload);
+        $messages = array_values(array_unique($messages));
+        if ($messages) return mb_substr(implode(' | ', $messages), 0, 1500);
+
+        $body = trim($response->body());
+        if ($body !== '' && !is_array($payload)) return mb_substr($this->safeErrorText($body), 0, 1500);
+
+        return is_array($payload)
+            ? 'پاسخ JSON دریافت شد اما پیام خطای قابل‌نمایشی در آن نبود.'
+            : 'سرویس پاسخ خالی برگرداند.';
+    }
+
+    private function safeErrorText(string $text): string
+    {
+        $text = preg_replace('/\bBearer\s+[^\s,;]+/i', 'Bearer [مخفی]', $text) ?? $text;
+        $text = preg_replace('/("?(?:access_token|refresh_token|password|client_secret)"?\s*[:=]\s*")[^"]*(")/i', '$1[مخفی]$2', $text) ?? $text;
+
+        return trim(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', $text) ?? $text);
     }
 }
