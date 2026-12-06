@@ -11,6 +11,8 @@ use Modules\RoadTransport\App\Models\RoadManualExpense;
 use Modules\RoadTransport\App\Services\BillFinancialService;
 use Modules\RoadTransport\App\Services\RoadEquipmentCostService;
 use Modules\RoadTransport\App\Services\RoadFuelService;
+use Modules\RoadTransport\App\Services\RoadManualExpenseImportService;
+use Modules\RoadTransport\App\Services\RoadManualIncomeImportService;
 use Morilog\Jalali\Jalalian;
 
 class BillFinancialController extends Controller
@@ -75,6 +77,30 @@ class BillFinancialController extends Controller
     {
         $data = $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:20480']]);
         return response()->json(['data' => $fuel->previewUsage($data['file'])]);
+    }
+
+    public function previewManualExpenses(Request $request, RoadManualExpenseImportService $expenses)
+    {
+        $data = $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:20480']]);
+        return response()->json(['data' => $expenses->preview($data['file'])]);
+    }
+
+    public function importManualExpenses(Request $request, RoadManualExpenseImportService $expenses)
+    {
+        $data = $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:20480']]);
+        return response()->json(['data' => $expenses->import($data['file'], (int) $request->user()->id)]);
+    }
+
+    public function previewManualIncomes(Request $request, RoadManualIncomeImportService $incomes)
+    {
+        $data = $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:20480']]);
+        return response()->json(['data' => $incomes->preview($data['file'])]);
+    }
+
+    public function importManualIncomes(Request $request, RoadManualIncomeImportService $incomes)
+    {
+        $data = $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:20480']]);
+        return response()->json(['data' => $incomes->import($data['file'], (int) $request->user()->id)]);
     }
 
     public function monthly(Request $request, BillFinancialService $financials, RoadEquipmentCostService $equipmentCosts, RoadFuelService $fuel)

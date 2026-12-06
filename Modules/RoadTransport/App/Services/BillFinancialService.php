@@ -179,6 +179,8 @@ class BillFinancialService
             'manual_incomes' => $manualIncomes->map(fn (RoadManualIncome $row) => [
                 'id' => $row->id,
                 'company_name' => $row->company_name,
+                'personnel_code' => $row->personnel_code,
+                'description' => $row->description,
                 'from_at' => $row->from_at,
                 'to_at' => $row->to_at,
                 'working_hours' => (float) $row->working_hours,

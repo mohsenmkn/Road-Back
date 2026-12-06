@@ -13,5 +13,6 @@ class RoadManualIncome extends Model
         'to_at' => 'datetime',
         'working_hours' => 'decimal:2',
         'revenue_rials' => 'integer',
+        'personnel_code' => 'integer',
     ];
 }
