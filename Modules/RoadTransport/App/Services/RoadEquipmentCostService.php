@@ -157,7 +157,7 @@ class RoadEquipmentCostService
             return ['status' => 'equipment_type_not_found', 'equipment' => null, 'total_amount' => null, 'details' => []];
         }
 
-        $vehicle = DB::table('road_vehicles')->where('vehicle_code', $vehicleCode)->first(['plate']);
+        $vehicle = DB::table('road_vehicles')->where('vehicle_code', $vehicleCode)->first(['plate', 'rahkaran_equipment_code']);
         if (!$vehicle) {
             return [
                 'status' => 'equipment_not_found', 'equipment' => null,
@@ -177,11 +177,28 @@ class RoadEquipmentCostService
             return ['status' => 'source_unavailable', 'equipment' => null, 'total_amount' => null, 'details' => []];
         }
 
-        $normalizedPlate = RoadVehicle::normalizePlate($vehicle->plate);
-        $matches = $equipmentRows->filter(function ($item) use ($normalizedPlate) {
-            $normalizedTitle = RoadVehicle::normalizePlate((string) $item->Title);
-            return $normalizedPlate !== '' && str_contains($normalizedTitle, $normalizedPlate);
-        })->values();
+        if (!empty($vehicle->rahkaran_equipment_code)) {
+            $equipmentCode = trim((string) $vehicle->rahkaran_equipment_code);
+            $matches = $equipmentRows->filter(fn ($item) => trim((string) $item->Code) === $equipmentCode)->values();
+        } else {
+            $normalizedPlate = RoadVehicle::normalizePlate($vehicle->plate);
+            $matches = $equipmentRows->filter(function ($item) use ($normalizedPlate) {
+                $normalizedTitle = RoadVehicle::normalizePlate((string) $item->Title);
+                return $normalizedPlate !== '' && str_contains($normalizedTitle, $normalizedPlate);
+            })->values();
+
+            // Rahkaran equipment titles may omit the Iranian series prefix (for
+            // example, store 977ع14 instead of 75ایران977ع14).
+            $iranMarker = RoadVehicle::normalizePlate('ایران');
+            $iranPosition = mb_strpos($normalizedPlate, $iranMarker);
+            if ($matches->isEmpty() && $iranPosition !== false) {
+                $plateNumber = mb_substr($normalizedPlate, $iranPosition + mb_strlen($iranMarker));
+                $matches = $equipmentRows->filter(function ($item) use ($plateNumber) {
+                    $normalizedTitle = RoadVehicle::normalizePlate((string) $item->Title);
+                    return $plateNumber !== '' && str_contains($normalizedTitle, $plateNumber);
+                })->values();
+            }
+        }
 
         if ($matches->count() !== 1) {
             return [
