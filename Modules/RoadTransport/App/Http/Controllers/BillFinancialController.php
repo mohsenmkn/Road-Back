@@ -67,6 +67,22 @@ class BillFinancialController extends Controller
         return response()->json(['data' => $fuel->addRate($data['from_date'], $data['to_date'], (int) $data['rate_per_liter_rials'], (int) $request->user()->id)], 201);
     }
 
+    public function updateFuelRate(Request $request, int $rate, RoadFuelService $fuel)
+    {
+        $data = $request->validate([
+            'from_date' => ['required', 'regex:/^\d{4}\/\d{2}\/\d{2}$/'],
+            'to_date' => ['required', 'regex:/^\d{4}\/\d{2}\/\d{2}$/'],
+            'rate_per_liter_rials' => ['required', 'integer', 'min:1', 'max:999999999'],
+        ]);
+        return response()->json(['data' => $fuel->updateRate($rate, $data['from_date'], $data['to_date'], (int) $data['rate_per_liter_rials'])]);
+    }
+
+    public function deleteFuelRate(int $rate, RoadFuelService $fuel)
+    {
+        $fuel->deleteRate($rate);
+        return response()->json(['message' => 'نرخ سوخت حذف شد.']);
+    }
+
     public function importFuelUsage(Request $request, RoadFuelService $fuel)
     {
         $data = $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:20480']]);

@@ -27,6 +27,8 @@ Route::middleware(['auth:sanctum', 'user.can_login'])->prefix('v1/road-transport
     Route::get('bill-financials/vehicles', [BillFinancialController::class, 'vehicles'])->middleware('permission:road_expenses.read');
     Route::get('bill-financials/fuel-rates', [BillFinancialController::class, 'fuelRates'])->middleware('permission:road_expenses.read');
     Route::post('bill-financials/fuel-rates', [BillFinancialController::class, 'storeFuelRate'])->middleware('permission:road_manual_income.create');
+    Route::put('bill-financials/fuel-rates/{rate}', [BillFinancialController::class, 'updateFuelRate'])->middleware('permission:road_manual_income.create');
+    Route::delete('bill-financials/fuel-rates/{rate}', [BillFinancialController::class, 'deleteFuelRate'])->middleware('permission:road_manual_income.create');
     Route::post('bill-financials/fuel-usage/preview', [BillFinancialController::class, 'previewFuelUsage'])->middleware('permission:road_manual_income.create');
     Route::post('bill-financials/fuel-usage/import', [BillFinancialController::class, 'importFuelUsage'])->middleware('permission:road_manual_income.create');
     Route::post('bill-financials/manual-expenses/preview', [BillFinancialController::class, 'previewManualExpenses'])->middleware('permission:road_manual_income.create');

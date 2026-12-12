@@ -43,6 +43,34 @@ class RoadFuelService
         return DB::table('road_fuel_rates')->find($id);
     }
 
+    public function updateRate(int $id, string $from, string $to, int $rate): object
+    {
+        $fromDate = $this->fromJalali($from);
+        $toDate = $this->fromJalali($to);
+        if ($fromDate > $toDate) {
+            throw ValidationException::withMessages(['to_date' => ['تاریخ پایان باید بعد از تاریخ شروع باشد.']]);
+        }
+        $query = DB::table('road_fuel_rates')->where('from_date', '<=', $toDate)->where('to_date', '>=', $fromDate)->where('id', '<>', $id);
+        if (!DB::table('road_fuel_rates')->where('id', $id)->exists()) {
+            throw ValidationException::withMessages(['rate' => ['نرخ سوخت پیدا نشد.']]);
+        }
+        if ($query->exists()) {
+            throw ValidationException::withMessages(['from_date' => ['بازهٔ نرخ با یک بازهٔ ثبت‌شده هم‌پوشانی دارد.']]);
+        }
+        DB::table('road_fuel_rates')->where('id', $id)->update([
+            'from_date' => $fromDate, 'to_date' => $toDate, 'rate_per_liter_rials' => $rate, 'updated_at' => now(),
+        ]);
+        return DB::table('road_fuel_rates')->find($id);
+    }
+
+    public function deleteRate(int $id): void
+    {
+        $deleted = DB::table('road_fuel_rates')->where('id', $id)->delete();
+        if (!$deleted) {
+            throw ValidationException::withMessages(['rate' => ['نرخ سوخت پیدا نشد.']]);
+        }
+    }
+
     public function importUsage(UploadedFile $file, int $userId, bool $preview = false): array
     {
         $import = new class implements ToCollection {
