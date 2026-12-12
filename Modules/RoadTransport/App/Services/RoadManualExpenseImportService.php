@@ -32,6 +32,7 @@ class RoadManualExpenseImportService
         $now = now();
         $records = array_map(fn (array $row) => [
             'vehicle_code' => $row['vehicle_code'],
+            'personnel_code' => $row['personnel_code'],
             'subject' => 'هزینه ثبت‌شده از فایل اکسل',
             'spent_at' => $row['spent_at'].' 00:00:00',
             'amount_rials' => $row['amount_rials'],
@@ -68,23 +69,27 @@ class RoadManualExpenseImportService
                 'row_number' => $index + 1,
                 'spent_at' => null,
                 'vehicle_code' => null,
+                'personnel_code' => null,
                 'plate' => null,
                 'amount_rials' => null,
-                'description' => trim((string) ($cells[3] ?? '')),
+                'description' => trim((string) ($cells[4] ?? '')),
                 'error' => null,
             ];
 
             try {
-                if (count($cells) < 4) throw new \InvalidArgumentException('چهار ستون تاریخ هزینه، کد کامیون، مبلغ و توضیحات لازم است.');
+                if (count($cells) < 5) throw new \InvalidArgumentException('پنج ستون تاریخ هزینه، کد کامیون، کد پرسنلی، مبلغ و توضیحات لازم است.');
                 $previewRow['spent_at'] = $this->excelDate($cells[0]);
                 $codeValue = $this->normalizeDigits(trim((string) $cells[1]));
-                $amountValue = str_replace([',', '٬', ' '], '', $this->normalizeDigits(trim((string) $cells[2])));
+                $personnelValue = str_replace([',', '٬', ' '], '', $this->normalizeDigits(trim((string) $cells[2])));
+                $amountValue = str_replace([',', '٬', ' '], '', $this->normalizeDigits(trim((string) $cells[3])));
                 if (mb_strlen($previewRow['description']) > 2000) throw new \InvalidArgumentException('توضیحات نباید بیشتر از ۲۰۰۰ نویسه باشد.');
                 if (!preg_match('/^\d+$/', $codeValue) || (int) $codeValue < 1) throw new \InvalidArgumentException('کد کامیون معتبر نیست.');
+                if (!preg_match('/^\d+$/', $personnelValue) || (int) $personnelValue < 1 || (int) $personnelValue > 4294967295) throw new \InvalidArgumentException('کد پرسنلی معتبر نیست.');
                 if (!preg_match('/^\d+$/', $amountValue) || (int) $amountValue < 1 || (int) $amountValue > 999999999999) throw new \InvalidArgumentException('مبلغ باید عدد صحیح مثبت و به ریال باشد.');
                 $vehicle = DB::table('road_vehicles')->where('vehicle_code', (int) $codeValue)->first(['vehicle_code', 'plate']);
                 if (!$vehicle) throw new \InvalidArgumentException('کد کامیون در ناوگان ثبت نشده است.');
                 $previewRow['vehicle_code'] = (int) $codeValue;
+                $previewRow['personnel_code'] = (int) $personnelValue;
                 $previewRow['plate'] = $vehicle->plate;
                 $previewRow['amount_rials'] = (int) $amountValue;
             } catch (\Throwable $exception) {

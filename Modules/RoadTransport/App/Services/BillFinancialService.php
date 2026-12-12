@@ -3,6 +3,7 @@
 namespace Modules\RoadTransport\App\Services;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Modules\RoadTransport\App\Models\RoadBill;
 use Modules\RoadTransport\App\Models\RoadBillFinancial;
 use Modules\RoadTransport\App\Models\RoadVehicle;
@@ -60,6 +61,7 @@ class BillFinancialService
             ->where('spent_at', '>=', $from)
             ->where('spent_at', '<', $to)
             ->orderBy('spent_at')->orderBy('id')->get();
+        $manualExpenseNames = $this->employeeNames($manualExpenses->pluck('personnel_code')->filter()->unique()->values()->all());
         $costCoefficients = RoadIndirectCostCoefficient::query()->orderBy('id')->get();
         $driver = DB::table('road_vehicle_drivers')->where('vehicle_code', $vehicleCode)->first();
         if ($driver) {
@@ -189,6 +191,8 @@ class BillFinancialService
             'manual_expenses' => $manualExpenses->map(fn (RoadManualExpense $row) => [
                 'id' => $row->id,
                 'subject' => $row->subject,
+                'personnel_code' => $row->personnel_code,
+                'employee_name' => $manualExpenseNames[$row->personnel_code] ?? (($driver && (int) $driver->personnel_code === (int) $row->personnel_code) ? $driver->employee_name : null),
                 'spent_at' => $row->spent_at,
                 'amount_rials' => $row->amount_rials,
                 'description' => $row->description,
@@ -301,5 +305,26 @@ class BillFinancialService
               )
             GROUP BY E.Code, P.FullName, P.NationalID, P.FatherName, pc.IssueYearMonth
         SQL, [$yearMonth, $personnelCode]);
+    }
+
+    private function employeeNames(array $personnelCodes): array
+    {
+        if (!$personnelCodes) return [];
+        try {
+            return DB::connection('pilsan_sqlsrv')
+                ->table('HCM3.Employee as E')
+                ->join('GNR3.Party as P', 'P.PartyID', '=', 'E.PartyRef')
+                ->whereIn('E.Code', $personnelCodes)
+                ->selectRaw('E.Code as personnel_code, P.FullName as employee_name')
+                ->get()
+                ->mapWithKeys(fn ($row) => [(int) $row->personnel_code => $row->employee_name])
+                ->all();
+        } catch (\Throwable $exception) {
+            Log::warning('Unable to resolve manual expense employee names.', [
+                'personnel_codes' => $personnelCodes,
+                'exception' => get_class($exception),
+            ]);
+            return [];
+        }
     }
 }
