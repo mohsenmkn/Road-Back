@@ -91,11 +91,15 @@ class RoadFuelService
             }
             try {
                 $date = $this->excelDate($cells[0]);
-                $code = (int) $this->normalizeDigits(trim((string) $cells[1]));
-                $liters = (float) str_replace(',', '', $this->normalizeDigits(trim((string) $cells[2])));
-                if ($code <= 0 || $liters <= 0 || !DB::table('road_vehicles')->where('vehicle_code', $code)->exists()) {
+                $codeValue = $this->normalizeDigits(trim((string) $cells[1]));
+                $litersValue = str_replace([',', '٬', ' '], '', $this->normalizeDigits(trim((string) $cells[2])));
+                if (!preg_match('/^\d+$/', $codeValue) || (int) $codeValue <= 0 || !is_numeric($litersValue) || (float) $litersValue < 0) {
                     throw new \InvalidArgumentException();
                 }
+                $code = (int) $codeValue;
+                $liters = (float) $litersValue;
+                if (!DB::table('road_vehicles')->where('vehicle_code', $code)->exists()) throw new \InvalidArgumentException();
+                if ($liters === 0.0) continue;
                 $key = $code.'|'.$date;
                 $usage[$key] ??= ['vehicle_code' => $code, 'used_at' => $date, 'liters' => 0];
                 $usage[$key]['liters'] += $liters;
