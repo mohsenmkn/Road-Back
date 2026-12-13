@@ -298,6 +298,14 @@ class RoadEquipmentCostService
             if (str_contains($normalized, RoadVehicle::normalizePlate($phrase))) return true;
         }
 
+        $roadTransportIncome = RoadVehicle::normalizePlate('درآمد حاصل از حمل و نقل جاده ای');
+        $pilisanBills = RoadVehicle::normalizePlate('ثبت بارنامه های حمل شده کامیون های پیلسان');
+        if (str_contains($normalized, $roadTransportIncome)
+            && str_contains($normalized, $pilisanBills)
+            && str_contains($normalized, RoadVehicle::normalizePlate('ماه'))) {
+            return true;
+        }
+
         return false;
     }
 }
