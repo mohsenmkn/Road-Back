@@ -32,6 +32,26 @@ class BillFinancialController extends Controller
         return response()->json(['data' => $income], 201);
     }
 
+    public function updateManualIncome(Request $request, int $income)
+    {
+        $record = RoadManualIncome::query()->findOrFail($income);
+        $data = $request->validate([
+            'company_name' => ['required', 'string', 'max:150'],
+            'from_at' => ['required', 'date'],
+            'to_at' => ['required', 'date', 'after:from_at'],
+            'working_hours' => ['required', 'numeric', 'gt:0', 'max:99999.99'],
+            'revenue_rials' => ['required', 'integer', 'min:0', 'max:999999999999'],
+        ]);
+        $record->update($data);
+        return response()->json(['data' => $record->fresh()]);
+    }
+
+    public function deleteManualIncome(int $income)
+    {
+        RoadManualIncome::query()->findOrFail($income)->delete();
+        return response()->json(['message' => 'درآمد حذف شد.']);
+    }
+
     public function storeManualExpense(Request $request)
     {
         $data = $request->validate([
@@ -45,6 +65,25 @@ class BillFinancialController extends Controller
         $expense = RoadManualExpense::create($data);
 
         return response()->json(['data' => $expense], 201);
+    }
+
+    public function updateManualExpense(Request $request, int $expense)
+    {
+        $record = RoadManualExpense::query()->findOrFail($expense);
+        $data = $request->validate([
+            'subject' => ['required', 'string', 'max:150'],
+            'spent_at' => ['required', 'date'],
+            'amount_rials' => ['required', 'integer', 'min:1', 'max:999999999999'],
+            'description' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $record->update($data);
+        return response()->json(['data' => $record->fresh()]);
+    }
+
+    public function deleteManualExpense(int $expense)
+    {
+        RoadManualExpense::query()->findOrFail($expense)->delete();
+        return response()->json(['message' => 'هزینه حذف شد.']);
     }
 
     public function vehicles()
