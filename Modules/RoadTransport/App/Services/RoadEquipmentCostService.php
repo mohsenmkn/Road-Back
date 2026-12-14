@@ -294,16 +294,12 @@ class RoadEquipmentCostService
     private function isExcludedRahkaranIncome(?string $description): bool
     {
         $normalized = RoadVehicle::normalizePlate($description);
-        foreach (['تایید صورت وضعیت حمل مواد نفتی', 'تأیید صورت وضعیت حمل مواد نفتی'] as $phrase) {
-            if (str_contains($normalized, RoadVehicle::normalizePlate($phrase))) return true;
+        if (str_contains($normalized, RoadVehicle::normalizePlate('ثبت بارنامه های حمل شده کامیون های پیلسان'))) {
+            return true;
         }
 
-        $roadTransportIncome = RoadVehicle::normalizePlate('درآمد حاصل از حمل و نقل جاده ای');
-        $pilisanBills = RoadVehicle::normalizePlate('ثبت بارنامه های حمل شده کامیون های پیلسان');
-        if (str_contains($normalized, $roadTransportIncome)
-            && str_contains($normalized, $pilisanBills)
-            && str_contains($normalized, RoadVehicle::normalizePlate('ماه'))) {
-            return true;
+        foreach (['تایید صورت وضعیت حمل مواد نفتی', 'تأیید صورت وضعیت حمل مواد نفتی'] as $phrase) {
+            if (str_contains($normalized, RoadVehicle::normalizePlate($phrase))) return true;
         }
 
         return false;
