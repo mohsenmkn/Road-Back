@@ -38,6 +38,7 @@ Route::middleware(['auth:sanctum', 'user.can_login'])->prefix('v1/road-transport
     Route::get('bill-financials/bita-sync/latest', [RoadBitaSyncController::class, 'latest'])->middleware('permission:road_expenses.read');
     Route::post('bill-financials/bita-sync', [RoadBitaSyncController::class, 'sync'])->middleware('permission:road_bills.sync');
     Route::get('bill-financials/monthly', [BillFinancialController::class, 'monthly'])->middleware('permission:road_expenses.read');
+    Route::get('bill-financials/manual-entries', [BillFinancialController::class, 'manualEntries'])->middleware('permission:road_manual_income.create');
     Route::post('bill-financials/manual-income', [BillFinancialController::class, 'storeManualIncome'])->middleware('permission:road_manual_income.create');
     Route::put('bill-financials/manual-income/{income}', [BillFinancialController::class, 'updateManualIncome'])->middleware('permission:road_manual_income.create');
     Route::delete('bill-financials/manual-income/{income}', [BillFinancialController::class, 'deleteManualIncome'])->middleware('permission:road_manual_income.create');

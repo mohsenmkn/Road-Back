@@ -258,6 +258,56 @@ class BillFinancialService
         ];
     }
 
+    public function manualEntriesForMonth(int $year, int $month): array
+    {
+        $from = (new Jalalian($year, $month, 1, 0, 0, 0, new \DateTimeZone('Asia/Tehran')))->toCarbon();
+        $nextMonth = $month === 12
+            ? new Jalalian($year + 1, 1, 1, 0, 0, 0, new \DateTimeZone('Asia/Tehran'))
+            : new Jalalian($year, $month + 1, 1, 0, 0, 0, new \DateTimeZone('Asia/Tehran'));
+        $to = $nextMonth->toCarbon();
+        $records = [];
+
+        $incomes = RoadManualIncome::query()->whereNull('personnel_code')
+            ->where('from_at', '>=', $from)->where('from_at', '<', $to)
+            ->orderBy('from_at')->orderBy('id')->get();
+        foreach ($incomes as $income) {
+            $code = (int) $income->vehicle_code;
+            $records[$code] ??= ['manual_incomes' => [], 'manual_expenses' => []];
+            $records[$code]['manual_incomes'][] = [
+                'id' => $income->id,
+                'company_name' => $income->company_name,
+                'from_at' => $income->from_at,
+                'to_at' => $income->to_at,
+                'working_hours' => (float) $income->working_hours,
+                'revenue_rials' => (int) $income->revenue_rials,
+            ];
+        }
+
+        $expenses = RoadManualExpense::query()->where('subject', '<>', 'هزینه ثبت‌شده از فایل اکسل')
+            ->where('spent_at', '>=', $from)->where('spent_at', '<', $to)
+            ->orderBy('spent_at')->orderBy('id')->get();
+        foreach ($expenses as $expense) {
+            $code = (int) $expense->vehicle_code;
+            $records[$code] ??= ['manual_incomes' => [], 'manual_expenses' => []];
+            $records[$code]['manual_expenses'][] = [
+                'id' => $expense->id,
+                'subject' => $expense->subject,
+                'spent_at' => $expense->spent_at,
+                'amount_rials' => (int) $expense->amount_rials,
+                'description' => $expense->description,
+            ];
+        }
+
+        if (!$records) return [];
+        return DB::table('road_vehicles')->whereIn('vehicle_code', array_keys($records))
+            ->orderBy('vehicle_code')->get(['vehicle_code', 'plate'])
+            ->map(fn ($vehicle) => [
+                'vehicle_code' => (int) $vehicle->vehicle_code,
+                'plate' => $vehicle->plate,
+                ...($records[(int) $vehicle->vehicle_code] ?? ['manual_incomes' => [], 'manual_expenses' => []]),
+            ])->values()->all();
+    }
+
     public function backfillRegisteredBills(): void
     {
         RoadBill::query()->whereNotNull('vehicle_code')->whereNotNull('bill_issued_at')

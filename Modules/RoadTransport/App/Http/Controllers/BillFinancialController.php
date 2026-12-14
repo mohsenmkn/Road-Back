@@ -91,6 +91,15 @@ class BillFinancialController extends Controller
         return RoadVehicle::query()->orderBy('vehicle_code')->get(['vehicle_code', 'plate']);
     }
 
+    public function manualEntries(Request $request, BillFinancialService $financials)
+    {
+        $data = $request->validate([
+            'year' => ['required', 'integer', 'min:1300', 'max:1500'],
+            'month' => ['required', 'integer', 'between:1,12'],
+        ]);
+        return response()->json(['data' => $financials->manualEntriesForMonth((int) $data['year'], (int) $data['month'])]);
+    }
+
     public function fuelRates(RoadFuelService $fuel)
     {
         return response()->json(['data' => $fuel->rates()]);
