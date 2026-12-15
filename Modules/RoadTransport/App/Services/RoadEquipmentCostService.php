@@ -275,12 +275,11 @@ class RoadEquipmentCostService
             // Keep Rahkaran rows available for inspection, but exclude fuel accounts from totals.
             'total_amount' => (float) $details->reject(fn ($row) => $this->isFuelAccount($row->account_title, $row->account_code))->sum('debit'),
             'total_expense' => (float) $details->reject(fn ($row) => $this->isFuelAccount($row->account_title, $row->account_code))->sum('debit'),
-            'total_income' => (float) $details
-                ->reject(fn ($row) => $this->isExcludedRahkaranIncome($row->voucher_description))
-                ->sum('credit'),
+            // Rahkaran credits remain visible in the detail rows, but are not counted as income.
+            'total_income' => 0,
             'details' => $details->map(function ($row) {
                 $row->excluded_from_total = $this->isFuelAccount($row->account_title, $row->account_code);
-                $row->excluded_from_income_total = $this->isExcludedRahkaranIncome($row->voucher_description);
+                $row->excluded_from_income_total = (float) $row->credit > 0;
                 return $row;
             })->values(),
         ];
@@ -291,17 +290,4 @@ class RoadEquipmentCostService
         return (bool) preg_match('/سوخت|گازو|بنزین|نفت\s*گاز|fuel|diesel|gasoline/i', ($title ?? '').' '.($code ?? ''));
     }
 
-    private function isExcludedRahkaranIncome(?string $description): bool
-    {
-        $normalized = RoadVehicle::normalizePlate($description);
-        if (str_contains($normalized, RoadVehicle::normalizePlate('ثبت بارنامه های حمل شده کامیون های پیلسان'))) {
-            return true;
-        }
-
-        foreach (['تایید صورت وضعیت حمل مواد نفتی', 'تأیید صورت وضعیت حمل مواد نفتی'] as $phrase) {
-            if (str_contains($normalized, RoadVehicle::normalizePlate($phrase))) return true;
-        }
-
-        return false;
-    }
 }
