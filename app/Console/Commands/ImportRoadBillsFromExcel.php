@@ -27,7 +27,9 @@ class ImportRoadBillsFromExcel extends Command
             return self::FAILURE;
         }
 
-        $vehicles = DB::table('road_vehicles')->pluck('vehicle_code', 'normalized_plate');
+        $vehicles = DB::table('road_vehicles')
+            ->get(['vehicle_code', 'plate', 'normalized_plate'])
+            ->keyBy('normalized_plate');
         if ($vehicles->isEmpty()) {
             $this->error('No registered company vehicles were found. Import was not started.');
             return self::FAILURE;
@@ -87,7 +89,7 @@ class ImportRoadBillsFromExcel extends Command
         foreach ($headers as $index => $header) {
             if ($header !== '') $columns[$header] = $index;
         }
-        foreach (['تاریخ', 'شماره بارنامه', 'سریال بارنامه', 'شماره پلاک', 'نام راننده اول', 'مبدا', 'مقصد', 'کرایه پایه'] as $required) {
+        foreach (['تاریخ', 'شماره بارنامه', 'سریال بارنامه', 'سریال پلاک', 'شماره پلاک', 'نام راننده اول', 'مبدا', 'مقصد', 'کرایه پایه'] as $required) {
             if (!array_key_exists($required, $columns)) {
                 throw new RuntimeException("Required column '{$required}' is missing in {$file}");
             }
@@ -104,8 +106,16 @@ class ImportRoadBillsFromExcel extends Command
             $stats['rows']++;
 
             $plate = $this->cell($row, $columns, 'شماره پلاک');
-            $normalizedPlate = RoadVehicle::normalizePlate($plate);
-            if ($normalizedPlate === '' || !$vehicles->has($normalizedPlate)) {
+            $plateSerial = $this->cell($row, $columns, 'سریال پلاک');
+            $registeredVehicle = null;
+            foreach ([$plate, $plateSerial.'ایران'.$plate] as $candidate) {
+                $normalizedPlate = RoadVehicle::normalizePlate($candidate);
+                if ($normalizedPlate !== '' && $vehicles->has($normalizedPlate)) {
+                    $registeredVehicle = $vehicles->get($normalizedPlate);
+                    break;
+                }
+            }
+            if ($registeredVehicle === null) {
                 $stats['excluded_plate']++;
                 continue;
             }
@@ -124,7 +134,8 @@ class ImportRoadBillsFromExcel extends Command
                 continue;
             }
 
-            $vehicleCode = (int) $vehicles->get($normalizedPlate);
+            $vehicleCode = (int) $registeredVehicle->vehicle_code;
+            $registeredPlate = (string) $registeredVehicle->plate;
             $driver = $this->cell($row, $columns, 'نام راننده اول');
             $origin = $this->cell($row, $columns, 'مبدا');
             $destination = $this->cell($row, $columns, 'مقصد');
@@ -142,7 +153,7 @@ class ImportRoadBillsFromExcel extends Command
                 'officeCode' => self::IMPORT_OFFICE_CODE,
                 'bolNr' => $number,
                 'serialNr' => $serial,
-                'plauqeNr' => $plate,
+                'plauqeNr' => $registeredPlate,
                 'driverName' => $driver,
                 'driverMobileNr' => $mobile,
                 'senderCityName' => $origin,
@@ -160,7 +171,7 @@ class ImportRoadBillsFromExcel extends Command
                 'bill_serial' => $serial,
                 'driver_mobile' => $mobile !== '' ? $mobile : null,
                 'driver_name' => $driver !== '' ? $driver : null,
-                'vehicle_plate' => $plate,
+                'vehicle_plate' => $registeredPlate,
                 'vehicle_code' => $vehicleCode,
                 'origin' => $origin !== '' ? $origin : null,
                 'destination' => $destination !== '' ? $destination : null,
